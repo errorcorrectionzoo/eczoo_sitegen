@@ -2255,7 +2255,7 @@ __metadata:
 
 "@phfaist/zoodb@https://github.com/phfaist/zoodb.git":
   version: 0.3.0
-  resolution: "@phfaist/zoodb@https://github.com/phfaist/zoodb.git#commit=446a2e81c199238343a2adb6541e55d7bd7a139d"
+  resolution: "@phfaist/zoodb@https://github.com/phfaist/zoodb.git#commit=5cd1733f3243f79164bd48272f176d7fa3aa23a3"
   dependencies:
     "@apidevtools/json-schema-ref-parser": ^11.7.3
     base32-encode: ^2.0.0
@@ -2273,7 +2273,7 @@ __metadata:
     zoodb-merge-citations-cache: ./tools/merge_citations_cache.mjs
     zoodb-migrate-citations-cache: ./tools/migrate_citations_cache.mjs
     zoodb-reindent-yaml: ./tools/reindent_yaml.mjs
-  checksum: 999c10be893c47deeb5408b293dfc0bd7ccbc078899c401457a2126b276be052cf664e8bb90e9b88d3a8096e0f46125c528cc8ff9ec53399c68d3ec96548ea63
+  checksum: 8af1dbb66f0f4ccd8db3518f20308c5fad705747285778c6aef4dfaaa75b20b8e2666295daf4a61edd5b36a4432100b6807659194b9ee657395fd124fbb97010
   languageName: node
   linkType: hard
 
