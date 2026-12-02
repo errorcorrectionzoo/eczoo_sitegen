@@ -68,6 +68,16 @@ article.ecc-code-page {
         grid-row: code-bibliography-start / code-bibliography-end;
     }
 
+    // The contents of the edit/cite/share popups, which the popuptippy
+    // component moves into popups and hides on the window's `load` event.
+    // Left to the grid's auto-placement, they would land in the first free
+    // cell, the narrow left margin column, overlapping the code's sections and
+    // pushing the code hierarchy down until the page has loaded.  Place them
+    // in the main column instead, below the bibliography.
+    >.sectioncontent.display-code-id {
+        grid-column: code-main-sections / span 1;
+    }
+
 
     h2 {
         margin: 0px; // reset margin; margin will be set below
