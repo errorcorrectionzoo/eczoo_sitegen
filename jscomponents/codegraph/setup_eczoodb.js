@@ -20,8 +20,11 @@ import { createEcZooDb } from '@errorcorrectionzoo/eczoodb/eczoodb.js';
 // and titles).  The fields are compiled when they are shown, by the field
 // compiler (`eczoodb.codegraph_flm_compiler`), except the names of the codes,
 // domains and kingdoms, which the graph's labels need and which are compiled
-// in place when the zoo is loaded (their text snippets come from the dump, so
-// nothing is rendered for them).
+// in place when the zoo is loaded (their snippets come from the dump, so
+// nothing is rendered for them).  The labels are the names' plain text,
+// EcZooDb.flm_text(), with the formulas as Unicode text: the dump holds the
+// text of the names with a formula (`_flm_text_snippets`), so the zoo is
+// created without a text engine of its own (`flm_text_math: null`).
 //
 
 
@@ -95,6 +98,10 @@ export async function load_eczoodb_from_data(eczoodbData)
 
         use_searchable_text_processor: false,
 
+        // No FLM text engine (the FLM extension core): the names' plain text
+        // comes from the dump (`_flm_text_snippets`).
+        flm_text_math: null,
+
         fs: null,
 
         // the FLM error policy 'continue': what cannot be rendered shows the
@@ -119,6 +126,9 @@ export async function load_eczoodb_from_data(eczoodbData)
             { context: codegraph_flm_context }
         )
     );
+
+    // the plain text of the names with a formula (EcZooDb.flm_text())
+    eczoodb.load_flm_text_snippets(eczoodbData._flm_text_snippets);
 
     debug(`Loaded the FLM data, loading the zoo's data ...`);
 

@@ -257,7 +257,7 @@ export function render_code_hierarchy_content({
 {
     const { refhref, rdr, ref, ne } = R;
     // the plain text of a standalone field (a code's name)
-    const rdrtext = (fragment) => eczoodb.zoo_flm_engine.snippet(fragment, 'text');
+    const rdrtext = (fragment) => eczoodb.flm_text(fragment);
 
     let code_hierarchy_content = '';
 

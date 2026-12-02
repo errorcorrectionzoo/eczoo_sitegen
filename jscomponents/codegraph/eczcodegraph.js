@@ -28,19 +28,19 @@ cytoscape.use( cyFcose );
 
 // -----
 
-// The text of a name: a fragment's text snippet, from the FLM engine of the
-// graph's zoo (the names are standalone fields, whose snippets the zoo's
-// data dump holds, see setup_eczoodb.js); FLM text is returned as it is.
-function contentToText(content, flmEngine)
+// The text of a name: a fragment's plain text, its formulas as Unicode text
+// (EcZooDb.flm_text(), the zoo's FLM text engine; the names are standalone
+// fields, see setup_eczoodb.js); FLM text is returned as it is.
+function contentToText(content, eczoodb)
 {
     if (is_flm_fragment(content)) {
-        return flmEngine.snippet(content, 'text');
+        return eczoodb.flm_text(content);
     }
     return content;
 }
-function contentToNodeLabel(content, flmEngine)
+function contentToNodeLabel(content, eczoodb)
 {
-    let label = contentToText(content, flmEngine);
+    let label = contentToText(content, eczoodb);
 
     label = label.trim();
     
@@ -873,7 +873,7 @@ export class EczCodeGraph
     {
         debug("EczCodeGraph: initGraph() ...");
 
-        const flmEngine = this.eczoodb.zoo_flm_engine;
+        const eczoodb = this.eczoodb;
 
         let nodes = [];
         let edges = [];
@@ -888,8 +888,8 @@ export class EczCodeGraph
 
             const thisDomainNodeId = this.getNodeIdDomain(domainId);
 
-            const thisDomainName = contentToText(domain.name, flmEngine);
-            const thisDomainLabel = contentToNodeLabel(thisDomainName, flmEngine);
+            const thisDomainName = contentToText(domain.name, eczoodb);
+            const thisDomainLabel = contentToNodeLabel(thisDomainName, eczoodb);
 
             nodes.push({
                 data: {
@@ -911,8 +911,8 @@ export class EczCodeGraph
                 const kingdomId = kingdomRelation.kingdom_id;
                 const kingdom = kingdomRelation.kingdom;
 
-                const kingdomName = contentToText(kingdom.name, flmEngine);
-                const label = contentToNodeLabel(kingdomName, flmEngine);
+                const kingdomName = contentToText(kingdom.name, eczoodb);
+                const label = contentToNodeLabel(kingdomName, eczoodb);
 
                 // create node & add it to our list of nodes
 
@@ -950,12 +950,12 @@ export class EczCodeGraph
 
             //debug(`adding code =`, code);
 
-            const codeName = contentToText(code.name, flmEngine);
-            const codeShortName = contentToText(this.eczoodb.code_short_name(code), flmEngine);
+            const codeName = contentToText(code.name, eczoodb);
+            const codeShortName = contentToText(this.eczoodb.code_short_name(code), eczoodb);
 
             const label = contentToNodeLabel(
                 this.graphGlobalOptions.useCodeShortNamesForLabels ? codeShortName : codeName,
-                flmEngine
+                eczoodb
             );
 
             const thisCodeNodeId = this.getNodeIdCode(codeId);

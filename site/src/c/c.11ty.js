@@ -147,7 +147,7 @@ const data = async () => {
         eleventyComputed: {
             permalink: (data) =>
                 data.eczoodb.zoo_object_permalink('code', data.code.code_id) + '.html',
-            title: (data) => data.eczoodb.zoo_flm_engine.snippet(data.code.name, 'text'),
+            title: (data) => data.eczoodb.flm_text(data.code.name),
             // ---
             // injection hack to get correct page date property!
             // https://github.com/11ty/eleventy/issues/2199#issuecomment-1027362151
@@ -223,7 +223,7 @@ const data = async () => {
             },
 
             meta_citation_info: (data) => {
-                const code_name = data.eczoodb.zoo_flm_engine.snippet(data.code.name, 'text');
+                const code_name = data.eczoodb.flm_text(data.code.name);
                 const cite_year = get_code_citation_year(data.code);
                 return [
                     ["citation_language", "en"],
@@ -283,9 +283,9 @@ const render = async (data) => {
     const eczoodb = data.eczoodb;
 
     const zoo_flm_engine = eczoodb.zoo_flm_engine;
-    // the HTML and the text snippets of a standalone field (the name)
+    // the HTML snippet and the plain text of a standalone field (the name)
     let flmrender = (value) => value && zoo_flm_engine.snippet(value, 'html');
-    let flmrendertext = (value) => value && zoo_flm_engine.snippet(value, 'text');
+    let flmrendertext = (value) => value && eczoodb.flm_text(value);
 
     debug(`Rendering code page for ‘${code.code_id}’ ...`);
 

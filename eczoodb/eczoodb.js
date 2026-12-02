@@ -8,6 +8,7 @@ import { zoo_permalinks } from './permalinks.js';
 import { ZooDb } from '@phfaist/zoodb';
 import { makeStandardZooDb } from '@phfaist/zoodb/std/stdzoodb';
 import { ComputedDataProcessor } from '@phfaist/zoodb/dbprocessor/computeddata';
+import { is_fragment, format_diagnostic } from '@phfaist/zoodb/zooflm/engine';
 
 import { CiteSourceExternalQecdbOrg } from './citeextsources.js';
 
@@ -222,6 +223,23 @@ const default_config = {
 
     },
 
+    //
+    // The plain text of the names and titles (the pages' <title>, the code
+    // graph's labels, the code hierarchy's tooltips; EcZooDb.flm_text()) is
+    // rendered by a second FLM engine, `zoo_flm_text_engine`: the zoo's
+    // engine configuration (`flm_options.engine`) with this math processor.
+    // 'techxt' writes a formula as Unicode text (`\(\mathbb{Z}_q\)` gives
+    // `ℤ_𝑞`), where the zoo's engine, whose math processor `passthrough`
+    // keeps the formulas for MathJax in the HTML, writes their LaTeX source.
+    // The zoo's engine renders every other text (the searchable text, the
+    // meta descriptions, the code lists' sort keys).  The second engine runs
+    // on the FLM extension core, a larger WebAssembly module.  `null`: no
+    // second engine; the names' text comes from the zoo's engine.  (The code
+    // graph creates its zoo from the data dump with `null`: the dump holds
+    // the text of the names it shows, see EcZooDb.data_dump().)
+    //
+    flm_text_math: 'techxt',
+
     use_searchable_text_processor: null,
 
     searchable_text_options: {
@@ -238,6 +256,27 @@ const default_config = {
 // may return as they are: a code's `short_name` or `name`, which the FLM
 // processor owns).
 const computed_short_name_fragments = new WeakSet();
+
+// The plain text of the standalone fields that EcZooDb.flm_text() rendered,
+// by fragment of the zoo's engine.
+const flm_text_by_fragment = new WeakMap();
+
+// Whether FLM source may hold a formula (`\(`, `\[`, an environment,
+// `\ensuremath`; the zoo's engine does not read `$`): EcZooDb.flm_text()
+// gives the text of a source without one from the zoo's engine, whose text is
+// then the same and much faster to render (a render on the text engine costs
+// a few milliseconds even without a formula: the math-techxt extension runs
+// in an interpreter).  A formula this misses keeps its LaTeX source in the
+// text, as the zoo's engine writes it.
+const flm_source_may_hold_math_rx = /\\[([]|\\begin\b|\\ensuremath\b/;
+
+// The fields whose plain text the data dump holds (`_flm_text_snippets`, see
+// EcZooDb.data_dump()), by object type: the names the code graph shows.
+const flm_text_snippets_dump_fields = {
+    code: ['name'],
+    domain: ['name'],
+    kingdom: ['name'],
+};
 
 
 const _EcZooDbComputedData = {
@@ -339,6 +378,122 @@ export class EcZooDb extends ZooDb
         }
         await super.update_objects(db_objects);
         this.zoo_flm_engine.release(replaced_fragments);
+    }
+
+    /**
+     * The plain text of a standalone FLM field of the zoo's engine (a name, a
+     * title), for places that show text and not HTML: rendered by the text
+     * engine `zoo_flm_text_engine` (see `flm_text_math` in the default
+     * config), its formulas as Unicode text, and remembered per fragment.  A
+     * render with an Error is printed and gives the zoo's engine's text
+     * instead (the formulas' LaTeX source).  The text of a field that a data
+     * dump's `_flm_text_snippets` holds (load_flm_text_snippets()) is taken
+     * from there, by the fragment's origin (object type, ID and field).
+     * Without a text engine, for a fragment that is not standalone, or for
+     * one whose source holds no formula, the zoo's engine's text snippet.  A
+     * value that is not a fragment (a plain string, `null`) is returned as
+     * it is.
+     */
+    flm_text(value)
+    {
+        if (!is_fragment(value)) {
+            return value;
+        }
+        let loaded = this._loaded_flm_text_snippets;
+        for (const key of [value.origin.object_type, value.origin.object_id, value.origin.field]) {
+            loaded = (loaded != null && typeof loaded === 'object' && Object.hasOwn(loaded, key))
+                ? loaded[key] : undefined;
+        }
+        if (typeof loaded === 'string') {
+            return loaded;
+        }
+        const text_engine = this.zoo_flm_text_engine;
+        if (text_engine == null || !value.standalone
+            || !flm_source_may_hold_math_rx.test(value.source)) {
+            return this.zoo_flm_engine.snippet(value, 'text');
+        }
+        let text = flm_text_by_fragment.get(value);
+        if (text !== undefined) {
+            return text;
+        }
+        const fragment = text_engine.make_fragment(value.source, {
+            origin: value.origin,
+            layout: value.layout,
+            standalone: true,
+            error_policy: 'continue',
+        });
+        try {
+            const result = text_engine.render_fragment(fragment, {
+                output: 'text',
+                error_policy: 'continue',
+            });
+            // (the render repeats the parse's errors)
+            const messages = new Set(
+                [...fragment.diagnostics, ...result.diagnostics].map(format_diagnostic)
+            );
+            for (const message of messages) {
+                console.warn(`Plain text of ${value.origin.label}: ${message}`);
+            }
+            if (fragment.diagnostics.some( (d) => d.severity === 'error' ) || result.has_errors) {
+                console.warn(`Plain text of ${value.origin.label}: using the formulas' source`);
+                text = this.zoo_flm_engine.snippet(value, 'text');
+            } else {
+                text = result.text;
+            }
+        } finally {
+            text_engine.release(fragment);
+        }
+        flm_text_by_fragment.set(value, text);
+        return text;
+    }
+
+    /**
+     * The zoo's data dump (ZooDb.data_dump()), with `_flm_text_snippets`:
+     * the plain text (flm_text()) of the names the code graph shows, for a
+     * browser app that creates its zoo from the dump without a text engine
+     * (load_flm_text_snippets()).  A tree `{ OBJECT_TYPE: { OBJECT_ID: {
+     * FIELD: text } } }` (the fields of `flm_text_snippets_dump_fields`)
+     * holding only the texts that differ from the FLM engine's text snippets
+     * of the dump (`zooflm.snippets`): those of the names with a formula.
+     * Internal to the EC zoo: its form may change.  Left out of a raw dump
+     * (`use_raw_db_data`).
+     */
+    async data_dump(options = {})
+    {
+        const data = await super.data_dump(options);
+        if ((options.use_raw_db_data ?? false) || this.zoo_flm_engine == null) {
+            return data;
+        }
+        const snippets = {};
+        for (const [object_type, fieldnames] of Object.entries(flm_text_snippets_dump_fields)) {
+            for (const [object_id, obj] of Object.entries(this.objects[object_type] ?? {})) {
+                for (const fieldname of fieldnames) {
+                    const fragment = obj[fieldname];
+                    if (!is_fragment(fragment) || !fragment.standalone) {
+                        continue;
+                    }
+                    const text = this.flm_text(fragment);
+                    if (text === this.zoo_flm_engine.snippet(fragment, 'text')) {
+                        continue;
+                    }
+                    snippets[object_type] ??= {};
+                    snippets[object_type][object_id] ??= {};
+                    snippets[object_type][object_id][fieldname] = text;
+                }
+            }
+        }
+        data._flm_text_snippets = snippets;
+        return data;
+    }
+
+    /**
+     * Installs the `_flm_text_snippets` of a data dump (data_dump()), which
+     * flm_text() then gives for the fields they hold.  For a zoo whose
+     * objects come from the same dump (the code graph).
+     */
+    load_flm_text_snippets(snippets)
+    {
+        this._loaded_flm_text_snippets = snippets ?? null;
     }
 
     //
@@ -1220,5 +1375,32 @@ export async function createEcZooDb(
         config,
     );
 
-    return await makeStandardZooDb(config);
+    const eczoodb = await makeStandardZooDb(config);
+
+    //
+    // The text engine of EcZooDb.flm_text() (see `flm_text_math` in the
+    // default config), made by the zoo's engine factory from the zoo's
+    // configuration with the math processor `flm_text_math`.  Its error
+    // policy is 'continue': flm_text() prints a render's diagnostics and
+    // falls back to the zoo's engine on an Error.
+    //
+    eczoodb.zoo_flm_text_engine = null;
+    if (eczoodb.zoo_flm_engine != null && eczoodb.config.flm_text_math != null) {
+        const zoo_config = eczoodb.config;
+        eczoodb.zoo_flm_text_engine = await zoo_config.use_flm_engine({
+            config: {
+                ...zoo_config,
+                flm_options: {
+                    ...zoo_config.flm_options,
+                    engine: {
+                        ...zoo_config.flm_options?.engine,
+                        math: zoo_config.flm_text_math,
+                    },
+                },
+            },
+            flm_error_policy: 'continue',
+        });
+    }
+
+    return eczoodb;
 }

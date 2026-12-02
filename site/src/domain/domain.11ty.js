@@ -18,7 +18,7 @@ const data = async () => {
         eleventyComputed: {
             permalink: (data) =>
                 data.eczoodb.zoo_object_permalink('domain', data.domain.domain_id) + '.html',
-            title: (data) => data.eczoodb.zoo_flm_engine.snippet(data.domain.name, 'text'),
+            title: (data) => data.eczoodb.flm_text(data.domain.name),
             // ---
             // injection hack to get correct page date property!
             // https://github.com/11ty/eleventy/issues/2199#issuecomment-1027362151

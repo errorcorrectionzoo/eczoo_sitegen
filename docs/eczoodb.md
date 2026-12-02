@@ -9,7 +9,7 @@ functions for each page type. Built on `@phfaist/zoodb`
 
 | File | Purpose |
 |---|---|
-| `eczoodb.js` | Main module. `EcZooDb` class (~line 169, extends `ZooDb`) and `createEcZooDb(config)` factory (~line 1007). Default config: relation populators, FLM environment, citation sources (arxiv, doi, manual, preset, qecdborg), searchable text. |
+| `eczoodb.js` | Main module. `EcZooDb` class (~line 169, extends `ZooDb`) and `createEcZooDb(config)` factory (~line 1007). Default config: relation populators, FLM environment, citation sources (arxiv, doi, manual, preset, qecdborg), searchable text, and `flm_text_math` (default `'techxt'`): `createEcZooDb` then also creates `eczoodb.zoo_flm_text_engine`, a second FLM engine of the same configuration with that math processor, for `flm_text()`. |
 | `load_yamldb.js` | `createEcZooYamlDbDataLoader(zoodb)` — standard ZooDb YAML loader configured by `objects_config.js`. |
 | `objects_config.js` | Maps object types → data paths in eczoo_data: `code` ← `codes/`, `domain`/`kingdom` ← `codetree/*.yml`, `codelist` ← `codelists/`, `user` ← `users/users_db.yml`, `space` ← `code_extra/spaces.yml`. |
 | `fullopts.js` | `get_eczoo_full_options()` — full processor configuration (stats processor priority 80, codelist populate processor priority 30, FLM, citations, searchable text). Used by site build and scripts. |
@@ -56,6 +56,8 @@ ZooDb auto-populates back-references: `relations.parents` ↔ `relations.parent_
 
 ## EcZooDb useful methods
 
+- `flm_text(fragment)` — plain text of a standalone FLM field (name, title) with formulas as Unicode text (math-techxt, via `zoo_flm_text_engine`); used for page `<title>`s, `citation_title`, share links, code-hierarchy tooltips, code-graph labels.  Falls back to the main engine's text snippet (formulas as LaTeX source) without a text engine, for a source without a formula, or on a techxt Error (printed).  The searchable text, meta descriptions and code-list sort keys still use the main engine (`passthrough`).
+- `data_dump()` adds `_flm_text_snippets` (`{ code|domain|kingdom: { ID: { name: text } } }`, only the names whose `flm_text()` differs from the engine's text snippet, i.e. with a formula; internal, not a stable format); `load_flm_text_snippets(dump._flm_text_snippets)` installs it for `flm_text()` in a zoo created from the dump without a text engine (the code graph).
 - `code_visit_relations(code, {relation_properties, callback, ...})` — BFS over relations
 - `code_is_descendant_of(code, parent_code_id)`, `code_is_cousin_of(...)`
 - `code_parent_domains(code, {...})`, `code_parent_kingdoms(code, {...})`
